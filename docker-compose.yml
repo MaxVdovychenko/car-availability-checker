@@ -37,7 +37,18 @@ services:
             - "33317:3306"
         volumes:
             - mysql_data:/var/lib/mysql
-
+    phpmyadmin:
+        image: phpmyadmin/phpmyadmin
+        container_name: car_availability_phpmyadmin
+        depends_on:
+            - mysql
+        environment:
+            PMA_HOST: mysql
+            PMA_PORT: 3306
+            PMA_USER: car_user
+            PMA_PASSWORD: car_pass
+        ports:
+            - "8080:80"
     frontend:
         image: node:20-alpine
         container_name: car_availability_frontend

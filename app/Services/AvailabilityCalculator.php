@@ -10,8 +10,12 @@ class AvailabilityCalculator
 {
     public function calculate(int $year, int $month): array
     {
-        $monthStart = Carbon::create($year, $month, 1, 0, 0, 0);
-        $monthEnd = $monthStart->copy()->endOfMonth()->endOfDay();
+
+        $monthStart = Carbon::create($year, $month, 1)
+            ->startOfMonth();
+
+        $monthEnd = $monthStart->copy()
+            ->endOfMonth();
 
         $cars = Car::query()
             ->where('company_id', 1)
@@ -45,9 +49,13 @@ class AvailabilityCalculator
             ) {
 
                 $status = $this->calculateDay(
+                    $car->car_id,
                     $carBookings,
                     $day->copy()
                 );
+
+
+
 
                 match ($status) {
                     'free' => $freeDays++,
@@ -72,13 +80,16 @@ class AvailabilityCalculator
         return $results;
     }
 
-    private function calculateDay($bookings, Carbon $day): string
-    {
+    private function calculateDay(
+        int $carId,
+            $bookings,
+        Carbon $day
+    ): string {
+
         $windowStart = $day->copy()->setTime(9, 0);
         $windowEnd = $day->copy()->setTime(21, 0);
 
         $intervals = [];
-
         $serviceFound = false;
 
         foreach ($bookings as $booking) {
@@ -87,8 +98,8 @@ class AvailabilityCalculator
             $end = Carbon::parse($booking->end_date);
 
             if (
-                $start >= $windowEnd ||
-                $end <= $windowStart
+                $start->gte($windowEnd) ||
+                $end->lte($windowStart)
             ) {
                 continue;
             }
@@ -128,21 +139,12 @@ class AvailabilityCalculator
                 continue;
             }
 
-            $lastIndex = count($merged) - 1;
+            $last = &$merged[count($merged) - 1];
 
-            if (
-                $interval['start']->lte(
-                    $merged[$lastIndex]['end']
-                )
-            ) {
+            if ($interval['start']->lte($last['end'])) {
 
-                if (
-                    $interval['end']->gt(
-                        $merged[$lastIndex]['end']
-                    )
-                ) {
-                    $merged[$lastIndex]['end'] =
-                        $interval['end'];
+                if ($interval['end']->gt($last['end'])) {
+                    $last['end'] = $interval['end'];
                 }
 
             } else {
@@ -151,19 +153,13 @@ class AvailabilityCalculator
         }
 
         $largestGap = 0;
-
         $cursor = $windowStart->copy();
 
         foreach ($merged as $interval) {
 
-            $gap = $cursor->diffInMinutes(
-                $interval['start']
-            );
+            $gap = $cursor->diffInMinutes($interval['start']);
 
-            $largestGap = max(
-                $largestGap,
-                $gap
-            );
+            $largestGap = max($largestGap, $gap);
 
             $cursor = $interval['end']->copy();
         }
@@ -173,12 +169,13 @@ class AvailabilityCalculator
             $cursor->diffInMinutes($windowEnd)
         );
 
+        // DEBUG ONLY
+
+
         if ($largestGap >= 540) {
             return 'free';
         }
 
-        return $serviceFound
-            ? 'service'
-            : 'busy';
+        return $serviceFound ? 'service' : 'busy';
     }
 }
