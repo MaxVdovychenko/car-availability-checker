@@ -1,0 +1,56 @@
+services:
+    app:
+        build:
+            context: .
+            dockerfile: docker/php/Dockerfile
+        container_name: car_availability_app
+        working_dir: /var/www/html
+        volumes:
+            - ./:/var/www/html
+        ports:
+            - "8000:8000"
+        environment:
+            APP_ENV: local
+            APP_DEBUG: "true"
+            APP_URL: http://localhost:8000
+            FRONTEND_URL: http://localhost:5173
+            DB_CONNECTION: mysql
+            DB_HOST: mysql
+            DB_PORT: 3306
+            DB_DATABASE: car_availability
+            DB_USERNAME: car_user
+            DB_PASSWORD: car_pass
+        depends_on:
+            - mysql
+        command: sh -c "composer install --no-interaction --prefer-dist && php artisan serve --host=0.0.0.0 --port=8000"
+
+    mysql:
+        image: mysql:8.0
+        container_name: car_availability_mysql
+        command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+        environment:
+            MYSQL_ROOT_PASSWORD: root
+            MYSQL_DATABASE: car_availability
+            MYSQL_USER: car_user
+            MYSQL_PASSWORD: car_pass
+        ports:
+            - "33317:3306"
+        volumes:
+            - mysql_data:/var/lib/mysql
+
+    frontend:
+        image: node:20-alpine
+        container_name: car_availability_frontend
+        working_dir: /app
+        volumes:
+            - ./frontend:/app
+        ports:
+            - "5173:5173"
+        environment:
+            VITE_API_BASE_URL: http://localhost:8000/api
+        depends_on:
+            - app
+        command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+
+volumes:
+    mysql_data:
