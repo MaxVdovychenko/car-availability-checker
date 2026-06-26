@@ -169,13 +169,14 @@ class AvailabilityCalculator
             $cursor->diffInMinutes($windowEnd)
         );
 
-        // DEBUG ONLY
-
-
         if ($largestGap >= 540) {
             return 'free';
         }
 
-        return $serviceFound ? 'service' : 'busy';
+        if ($serviceFound) {
+            return 'service';
+        }
+
+        return 'busy';
     }
 }
